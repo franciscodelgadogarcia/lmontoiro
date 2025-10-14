@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Menú Escolar - Comunidad de Madrid</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="container">
+    <h1>Confección de Menús Escolares</h1>
+
+    <div class="controls">
+      <label for="month-year">Mes y Año:</label>
+      <input type="month" id="month-year" value="2025-10" />
+
+      <label for="school">Centro:</label>
+      <select id="school">
+        <option value="colegio1">Colegio A</option>
+        <option value="colegio2">Colegio B</option>
+        <!-- Puedes cargar esto desde un JSON si hay muchos -->
+      </select>
+
+      <button id="load-calendar">Cargar Calendario</button>
+    </div>
+
+    <div id="calendar"></div>
+
+    <button id="export-excel" style="display:none;">Exportar a Excel</button>
+  </div>
+
+  <script src="https://cdn.sheetjs.com/xlsx-0.20.0/package/dist/xlsx.full.min.js"></script>
+  <script src="script.js"></script>
+</body>
+</html>
