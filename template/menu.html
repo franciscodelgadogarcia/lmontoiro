@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <title>Menú - {{ center }}</title>
+  <style>
+    body { font-family: Arial, sans-serif; max-width: 1200px; margin: 20px auto; padding: 20px; }
+    table { width: 100%; border-collapse: collapse; margin-top: 20px; }
+    th, td { border: 1px solid #999; padding: 10px; text-align: center; vertical-align: top; }
+    select { width: 100%; font-size: 0.9em; }
+    .day-header { font-weight: bold; }
+    button { margin-top: 20px; padding: 10px 20px; font-size: 1.1em; }
+  </style>
+</head>
+<body>
+  <h1>Menú para {{ center }} - {{ year }}/{{ month }}</h1>
+  
+  <form method="post" action="/export">
+    <table>
+      <thead>
+        <tr>
+          <th>Semana</th>
+          <th>Lunes</th>
+          <th>Martes</th>
+          <th>Miércoles</th>
+          <th>Jueves</th>
+          <th>Viernes</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% set week_num = namespace(value=1) %}
+        {% set week_days = [] %}
+        {% for day in days %}
+          {% if loop.index0 % 5 == 0 and loop.index0 > 0 %}
+            <tr>
+              <td>Semana {{ week_num.value }}</td>
+              {% for d in week_days %}
+                <td>
+                  <div class="day-header">{{ d.strftime('%Y-%m-%d') }}</div>
+                  <label>Primer:<br>
+                    <select name="menu_{{ d.strftime('%Y-%m-%d') }}_primeros">
+                      <option value="">—</option>
+                      {% for p in primeros %}
+                      <option value="{{ p }}">{{ p }}</option>
+                      {% endfor %}
+                    </select>
+                  </label>
+                  <label>Segundo:<br>
+                    <select name="menu_{{ d.strftime('%Y-%m-%d') }}_segundos">
+                      <option value="">—</option>
+                      {% for s in segundos %}
+                      <option value="{{ s }}">{{ s }}</option>
+                      {% endfor %}
+                    </select>
+                  </label>
+                  <label>Acomp.:<br>
+                    <select name="menu_{{ d.strftime('%Y-%m-%d') }}_acompanamientos">
+                      <option value="">—</option>
+                      {% for a in acompanamientos %}
+                      <option value="{{ a }}">{{ a }}</option>
+                      {% endfor %}
+                    </select>
+                  </label>
+                  <label>Pan:<br>
+                    <select name="menu_{{ d.strftime('%Y-%m-%d') }}_pan">
+                      <option value="">—</option>
+                      {% for p in pan %}
+                      <option value="{{ p }}">{{ p }}</option>
+                      {% endfor %}
+                    </select>
+                  </label>
+                  <label>Postre:<br>
+                    <select name="menu_{{ d.strftime('%Y-%m-%d') }}_postres">
+                      <option value="">—</option>
+                      {% for p in postres %}
+                      <option value="{{ p }}">{{ p }}</option>
+                      {% endfor %}
+                    </select>
+                  </label>
+                </td>
+              {% endfor %}
+              {% set week_days = [day] %}
+              {% set week_num.value = week_num.value + 1 %}
+            </tr>
+          {% else %}
+            {% set _ = week_days.append(day) %}
+            {% if loop.last %}
+              <tr>
+                <td>Semana {{ week_num.value }}</td>
+                {% for i in range(5) %}
+                  {% if i < week_days|length %}
+                    {% set d = week_days[i] %}
+                    <td>
+                      <div class="day-header">{{ d.strftime('%Y-%m-%d') }}</div>
+                      <label>Primer:<br>
+                        <select name="menu_{{ d.strftime('%Y-%m-%d') }}_primeros">
+                          <option value="">—</option>
+                          {% for p in primeros %}
+                          <option value="{{ p }}">{{ p }}</option>
+                          {% endfor %}
+                        </select>
+                      </label>
+                      <label>Segundo:<br>
+                        <select name="menu_{{ d.strftime('%Y-%m-%d') }}_segundos">
+                          <option value="">—</option>
+                          {% for s in segundos %}
+                          <option value="{{ s }}">{{ s }}</option>
+                          {% endfor %}
+                        </select>
+                      </label>
+                      <label>Acomp.:<br>
+                        <select name="menu_{{ d.strftime('%Y-%m-%d') }}_acompanamientos">
+                          <option value="">—</option>
+                          {% for a in acompanamientos %}
+                          <option value="{{ a }}">{{ a }}</option>
+                          {% endfor %}
+                        </select>
+                      </label>
+                      <label>Pan:<br>
+                        <select name="menu_{{ d.strftime('%Y-%m-%d') }}_pan">
+                          <option value="">—</option>
+                          {% for p in pan %}
+                          <option value="{{ p }}">{{ p }}</option>
+                          {% endfor %}
+                        </select>
+                      </label>
+                      <label>Postre:<br>
+                        <select name="menu_{{ d.strftime('%Y-%m-%d') }}_postres">
+                          <option value="">—</option>
+                          {% for p in postres %}
+                          <option value="{{ p }}">{{ p }}</option>
+                          {% endfor %}
+                        </select>
+                      </label>
+                    </td>
+                  {% else %}
+                    <td></td>
+                  {% endif %}
+                {% endfor %}
+              </tr>
+            {% endif %}
+          {% endif %}
+        {% endfor %}
+      </tbody>
+    </table>
+
+    <button type="submit">.Exportar Menú a Excel</button>
+  </form>
+
+  <br><a href="/">← Volver</a>
+</body>
+</html>
