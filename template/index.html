@@ -1,9 +1,40 @@
-<form method="post" action="/generate">
-  <label>Año: <input name="year" value="2025"></label>
-  <label>Mes: <select name="month">
-    <option value="10">Octubre</option>
-    <!-- ... -->
-  </select></label>
-  <label>Centro: <input name="center" value="Colegio A"></label>
-  <button type="submit">Generar Menú</button>
-</form>
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <title>Confección de Menús Escolares</title>
+  <style>
+    body { font-family: Arial, sans-serif; max-width: 800px; margin: 40px auto; padding: 20px; }
+    label { display: block; margin: 10px 0 5px; }
+    input, select, button { padding: 8px; margin: 5px 10px 5px 0; }
+  </style>
+</head>
+<body>
+  <h1>Confección de Menús Escolares</h1>
+  <form method="post" action="/generate">
+    <label>Año:
+      <input type="number" name="year" value="2025" min="2020" max="2030" required>
+    </label>
+    <label>Mes:
+      <select name="month" required>
+        <option value="1">Enero</option>
+        <option value="2">Febrero</option>
+        <option value="3">Marzo</option>
+        <option value="4">Abril</option>
+        <option value="5">Mayo</option>
+        <option value="6">Junio</option>
+        <option value="7">Julio</option>
+        <option value="8">Agosto</option>
+        <option value="9">Septiembre</option>
+        <option value="10" selected>Octubre</option>
+        <option value="11">Noviembre</option>
+        <option value="12">Diciembre</option>
+      </select>
+    </label>
+    <label>Centro:
+      <input type="text" name="center" value="Colegio A" required>
+    </label>
+    <button type="submit">Generar Calendario</button>
+  </form>
+</body>
+</html>
