@@ -18,68 +18,40 @@ let currentMenu = {};
 
 // ===== PARSER CSV ROBUSTO (soporta comas en campos, comillas, campos vacíos) =====
 async function loadCSV(url) {
-  const response = await fetch(url);
-  if (!response.ok) throw new Error(`Error ${response.status}: ${url}`);
-  let text = await response.text();
-
-  // Normalizar saltos de línea
-  text = text.replace(/\r\n/g, '\n').replace(/\r/g, '\n');
-
-  const lines = [];
-  let current = '';
-  let inQuotes = false;
-
-  for (let i = 0; i < text.length; i++) {
-    const char = text[i];
-    if (char === '"') {
-      if (inQuotes && text[i + 1] === '"') {
-        current += '"';
-        i++; // saltar comilla escapada
-      } else {
-        inQuotes = !inQuotes;
+  return new Promise((resolve, reject) => {
+    Papa.parse(url, {
+      download: true,
+      header: false,
+      skipEmptyLines: true,
+      encoding: 'UTF-8',
+      error: (error) => {
+        console.error('Error Papa Parse:', error);
+        reject(error);
+      },
+      complete: (results) => {
+        if (results.data.length < 2) {
+          resolve([]);
+          return;
+        }
+        const nutrientStartIndex = Math.max(0, results.data[0].length - 12);
+        const dishes = results.data.slice(1).map(row => {
+          if (!Array.isArray(row) || row.length < nutrientStartIndex + 12) {
+            return null;
+          }
+          const nutrients = {};
+          for (let i = 0; i < 12; i++) {
+            const val = row[nutrientStartIndex + i];
+            nutrients[NUTRIENT_LABELS[i]] = (val === '' || val == null) ? '0' : String(val);
+          }
+          return {
+            nombre_plato: row[0] ? String(row[0]).trim() : 'Sin nombre',
+            ...nutrients
+          };
+        }).filter(Boolean);
+        resolve(dishes);
       }
-    } else if (char === ',' && !inQuotes) {
-      current += '\0'; // separador temporal
-    } else if (char === '\n' && !inQuotes) {
-      lines.push(current);
-      current = '';
-    } else {
-      current += char;
-    }
-  }
-  if (current) lines.push(current);
-
-  if (lines.length < 2) return [];
-
-  const parseLine = (line) => {
-    return line.split('\0').map(field => {
-      field = field.trim();
-      if (field.startsWith('"') && field.endsWith('"')) {
-        return field.slice(1, -1).replace(/""/g, '"');
-      }
-      return field;
     });
-  };
-
-  const headers = parseLine(lines[0]);
-  const nutrientStartIndex = Math.max(0, headers.length - 12);
-
-  return lines.slice(1).map(line => {
-    if (!line.trim()) return null;
-    const values = parseLine(line);
-    if (values.length < nutrientStartIndex + 12) return null;
-
-    const nutrients = {};
-    for (let i = 0; i < 12; i++) {
-      const raw = values[nutrientStartIndex + i];
-      nutrients[NUTRIENT_LABELS[i]] = raw === '' ? '0' : raw;
-    }
-
-    return {
-      nombre_plato: values[0] || 'Sin nombre',
-      ...nutrients
-    };
-  }).filter(Boolean);
+  });
 }
 
 // ===== CARGAR TODOS LOS DATOS =====
