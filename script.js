@@ -16,74 +16,73 @@ const NUTRIENT_LABELS = [
 let menuData = {};
 let currentMenu = {};
 
-// ===== PARSER CSV ROBUSTO (soporta comas dentro de comillas) =====
-function parseCSV(text) {
+// ===== PARSER CSV ROBUSTO (soporta comas en campos, comillas, campos vacíos) =====
+async function loadCSV(url) {
+  const response = await fetch(url);
+  if (!response.ok) throw new Error(`Error ${response.status}: ${url}`);
+  let text = await response.text();
+
+  // Normalizar saltos de línea
+  text = text.replace(/\r\n/g, '\n').replace(/\r/g, '\n');
+
   const lines = [];
   let current = '';
   let inQuotes = false;
-  let i = 0;
 
-  while (i < text.length) {
+  for (let i = 0; i < text.length; i++) {
     const char = text[i];
     if (char === '"') {
-      if (i + 1 < text.length && text[i + 1] === '"') {
+      if (inQuotes && text[i + 1] === '"') {
         current += '"';
-        i += 2;
+        i++; // saltar comilla escapada
       } else {
         inQuotes = !inQuotes;
-        i++;
       }
-    } else if (char === '\r' || char === '\n') {
-      if (!inQuotes) {
-        lines.push(current);
-        current = '';
-        if (char === '\r' && text[i + 1] === '\n') i++;
-      } else {
-        current += char;
-      }
-      i++;
     } else if (char === ',' && !inQuotes) {
       current += '\0'; // separador temporal
-      i++;
+    } else if (char === '\n' && !inQuotes) {
+      lines.push(current);
+      current = '';
     } else {
       current += char;
-      i++;
     }
   }
   if (current) lines.push(current);
 
-  return lines.map(line => 
-    line.split('\0').map(field =>
-      field.trim().replace(/^"(.*)"$/, '$1').replace(/""/g, '"')
-    )
-  );
-}
+  if (lines.length < 2) return [];
 
-// ===== CARGAR Y PROCESAR UN CSV =====
-async function loadCSV(url) {
-  const response = await fetch(url);
-  if (!response.ok) throw new Error(`Error ${response.status} al cargar: ${url}`);
-  const text = await response.text();
-  const parsed = parseCSV(text);
-  if (parsed.length < 2) return [];
+  const parseLine = (line) => {
+    return line.split('\0').map(field => {
+      field = field.trim();
+      if (field.startsWith('"') && field.endsWith('"')) {
+        return field.slice(1, -1).replace(/""/g, '"');
+      }
+      return field;
+    });
+  };
 
-  const nutrientStartIndex = Math.max(0, parsed[0].length - 12); // Últimas 12 columnas
+  const headers = parseLine(lines[0]);
+  const nutrientStartIndex = Math.max(0, headers.length - 12);
 
-  return parsed.slice(1).map(row => {
-    if (!row || row.length < nutrientStartIndex + 12) return null;
+  return lines.slice(1).map(line => {
+    if (!line.trim()) return null;
+    const values = parseLine(line);
+    if (values.length < nutrientStartIndex + 12) return null;
+
     const nutrients = {};
     for (let i = 0; i < 12; i++) {
-      const rawVal = row[nutrientStartIndex + i] || '0';
-      nutrients[NUTRIENT_LABELS[i]] = rawVal;
+      const raw = values[nutrientStartIndex + i];
+      nutrients[NUTRIENT_LABELS[i]] = raw === '' ? '0' : raw;
     }
+
     return {
-      nombre_plato: row[0] ? row[0].trim() : 'Sin nombre',
+      nombre_plato: values[0] || 'Sin nombre',
       ...nutrients
     };
   }).filter(Boolean);
 }
 
-// ===== CARGAR TODOS LOS ARCHIVOS AL INICIAR =====
+// ===== CARGAR TODOS LOS DATOS =====
 async function loadAllData() {
   try {
     console.log('Cargando datos de platos...');
@@ -94,14 +93,14 @@ async function loadAllData() {
     results.forEach(({ key, data }) => {
       menuData[key] = data;
     });
-    console.log('✅ Datos cargados correctamente', menuData);
+    console.log('✅ Datos cargados:', menuData);
   } catch (err) {
-    console.error('❌ Error al cargar los CSV:', err);
-    alert('No se pudieron cargar los menús. Revisa la consola (F12).');
+    console.error('❌ Error al cargar CSVs:', err);
+    alert('Error al cargar los menús. Revisa la consola (F12).');
   }
 }
 
-// ===== GENERAR CALENDARIO HORIZONTAL (tabla) =====
+// ===== CALENDARIO HORIZONTAL =====
 function generateCalendar(monthYear) {
   const [year, month] = monthYear.split('-').map(Number);
   const firstDay = new Date(year, month - 1, 1);
@@ -111,7 +110,7 @@ function generateCalendar(monthYear) {
   let current = new Date(firstDay);
   while (current <= lastDay) {
     const day = current.getDay();
-    if (day >= 1 && day <= 5) { // Lunes=1, Viernes=5
+    if (day >= 1 && day <= 5) {
       workdays.push(new Date(current));
     }
     current.setDate(current.getDate() + 1);
@@ -138,66 +137,50 @@ function renderCalendarHorizontal(weeks) {
 
   const table = document.createElement('table');
   table.className = 'calendar-table';
-
   table.innerHTML = `
     <thead>
-      <tr>
-        <th>Semana</th>
-        <th>Lunes</th>
-        <th>Martes</th>
-        <th>Miércoles</th>
-        <th>Jueves</th>
-        <th>Viernes</th>
-      </tr>
+      <tr><th>Semana</th><th>Lunes</th><th>Martes</th><th>Miércoles</th><th>Jueves</th><th>Viernes</th></tr>
     </thead>
     <tbody></tbody>
   `;
-
   const tbody = table.querySelector('tbody');
 
   weeks.forEach((week, idx) => {
     const row = document.createElement('tr');
     row.innerHTML = `<td>Semana ${idx + 1}</td>`;
-
     week.forEach(day => {
       const cell = document.createElement('td');
       if (day) {
         const dateStr = formatDate(day);
         let html = `<strong>${dateStr}</strong><br>`;
-
-        const categories = [
-          { key: 'primeros', label: 'Primer' },
-          { key: 'segundos', label: 'Segundo' },
-          { key: 'acompanamientos', label: 'Acomp.' },
-          { key: 'pan', label: 'Pan' },
-          { key: 'postres', label: 'Postre' }
+        const cats = [
+          { k: 'primeros', l: 'Primer' },
+          { k: 'segundos', l: 'Segundo' },
+          { k: 'acompanamientos', l: 'Acomp.' },
+          { k: 'pan', l: 'Pan' },
+          { k: 'postres', l: 'Postre' }
         ];
-
-        categories.forEach(cat => {
-          html += `<div style="font-size:0.75em">${cat.label}:</div>`;
-          html += `<select data-date="${dateStr}" data-category="${cat.key}">`;
+        cats.forEach(cat => {
+          html += `<div style="font-size:0.75em">${cat.l}:</div>`;
+          html += `<select data-date="${dateStr}" data-category="${cat.k}">`;
           html += '<option value="">—</option>';
-          if (menuData[cat.key]) {
-            menuData[cat.key].forEach(item => {
+          if (menuData[cat.k]) {
+            menuData[cat.k].forEach(item => {
               html += `<option value="${item.nombre_plato}">${item.nombre_plato}</option>`;
             });
           }
           html += '</select><br>';
         });
-
         cell.innerHTML = html;
-
-        // Añadir listeners a los selects (usamos event delegation más abajo)
       }
       row.appendChild(cell);
     });
-
     tbody.appendChild(row);
   });
 
   container.appendChild(table);
 
-  // Event delegation para selects
+  // Event delegation
   container.querySelectorAll('select').forEach(sel => {
     sel.addEventListener('change', handleSelection);
   });
@@ -224,7 +207,6 @@ function exportToExcel() {
 
   for (const [date, selections] of Object.entries(currentMenu)) {
     const daily = NUTRIENT_LABELS.reduce((acc, k) => ({ ...acc, [k]: 0 }), {});
-
     for (const [cat, dishName] of Object.entries(selections)) {
       if (!dishName) continue;
       const dish = menuData[cat]?.find(d => d.nombre_plato === dishName);
@@ -235,7 +217,6 @@ function exportToExcel() {
         });
       }
     }
-
     rows.push([date, ...NUTRIENT_LABELS.map(k => daily[k].toFixed(2))]);
   }
 
@@ -259,5 +240,4 @@ document.getElementById('load-calendar').addEventListener('click', () => {
 
 document.getElementById('export-excel').addEventListener('click', exportToExcel);
 
-// Cargar datos al iniciar
 loadAllData();
