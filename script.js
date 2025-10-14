@@ -16,45 +16,47 @@ const NUTRIENT_LABELS = [
 let menuData = {};
 let currentMenu = {};
 
-// ===== PARSER CSV ROBUSTO (soporta comas en campos, comillas, campos vacíos) =====
+// ===== CARGAR CSV CON PAPA PARSE (robusto y probado) =====
 async function loadCSV(url) {
   return new Promise((resolve, reject) => {
     Papa.parse(url, {
       download: true,
       header: false,
-      skipEmptyLines: true,
+      skipEmptyLines: 'greedy',
       encoding: 'UTF-8',
-      error: (error) => {
-        console.error('Error Papa Parse:', error);
-        reject(error);
+      error: (err) => {
+        console.error('❌ Error al parsear CSV:', err);
+        reject(err);
       },
       complete: (results) => {
-        if (results.data.length < 2) {
+        if (!results.data || results.data.length < 2) {
           resolve([]);
           return;
         }
+
         const nutrientStartIndex = Math.max(0, results.data[0].length - 12);
-        const dishes = results.data.slice(1).map(row => {
-          if (!Array.isArray(row) || row.length < nutrientStartIndex + 12) {
-            return null;
-          }
-          const nutrients = {};
-          for (let i = 0; i < 12; i++) {
-            const val = row[nutrientStartIndex + i];
-            nutrients[NUTRIENT_LABELS[i]] = (val === '' || val == null) ? '0' : String(val);
-          }
-          return {
-            nombre_plato: row[0] ? String(row[0]).trim() : 'Sin nombre',
-            ...nutrients
-          };
-        }).filter(Boolean);
+        const dishes = results.data.slice(1)
+          .filter(row => Array.isArray(row) && row.length >= nutrientStartIndex + 12)
+          .map(row => {
+            const nutrients = {};
+            for (let i = 0; i < 12; i++) {
+              const val = row[nutrientStartIndex + i];
+              nutrients[NUTRIENT_LABELS[i]] = (val == null || val === '') ? '0' : String(val).trim();
+            }
+            return {
+              nombre_plato: (row[0] || 'Sin nombre').toString().trim(),
+              ...nutrients
+            };
+          })
+          .filter(dish => dish.nombre_plato !== 'Sin nombre' && dish.nombre_plato !== '');
+
         resolve(dishes);
       }
     });
   });
 }
 
-// ===== CARGAR TODOS LOS DATOS =====
+// ===== CARGAR TODOS LOS DATOS AL INICIAR =====
 async function loadAllData() {
   try {
     console.log('Cargando datos de platos...');
@@ -67,12 +69,12 @@ async function loadAllData() {
     });
     console.log('✅ Datos cargados:', menuData);
   } catch (err) {
-    console.error('❌ Error al cargar CSVs:', err);
-    alert('Error al cargar los menús. Revisa la consola (F12).');
+    console.error('❌ Error al cargar los CSV:', err);
+    alert('No se pudieron cargar los menús. Revisa la consola (F12).');
   }
 }
 
-// ===== CALENDARIO HORIZONTAL =====
+// ===== GENERAR CALENDARIO HORIZONTAL =====
 function generateCalendar(monthYear) {
   const [year, month] = monthYear.split('-').map(Number);
   const firstDay = new Date(year, month - 1, 1);
@@ -82,7 +84,7 @@ function generateCalendar(monthYear) {
   let current = new Date(firstDay);
   while (current <= lastDay) {
     const day = current.getDay();
-    if (day >= 1 && day <= 5) {
+    if (day >= 1 && day <= 5) { // Lunes=1, Viernes=5
       workdays.push(new Date(current));
     }
     current.setDate(current.getDate() + 1);
@@ -111,7 +113,14 @@ function renderCalendarHorizontal(weeks) {
   table.className = 'calendar-table';
   table.innerHTML = `
     <thead>
-      <tr><th>Semana</th><th>Lunes</th><th>Martes</th><th>Miércoles</th><th>Jueves</th><th>Viernes</th></tr>
+      <tr>
+        <th>Semana</th>
+        <th>Lunes</th>
+        <th>Martes</th>
+        <th>Miércoles</th>
+        <th>Jueves</th>
+        <th>Viernes</th>
+      </tr>
     </thead>
     <tbody></tbody>
   `;
@@ -120,39 +129,45 @@ function renderCalendarHorizontal(weeks) {
   weeks.forEach((week, idx) => {
     const row = document.createElement('tr');
     row.innerHTML = `<td>Semana ${idx + 1}</td>`;
+
     week.forEach(day => {
       const cell = document.createElement('td');
       if (day) {
         const dateStr = formatDate(day);
         let html = `<strong>${dateStr}</strong><br>`;
-        const cats = [
-          { k: 'primeros', l: 'Primer' },
-          { k: 'segundos', l: 'Segundo' },
-          { k: 'acompanamientos', l: 'Acomp.' },
-          { k: 'pan', l: 'Pan' },
-          { k: 'postres', l: 'Postre' }
+
+        const categories = [
+          { key: 'primeros', label: 'Primer' },
+          { key: 'segundos', label: 'Segundo' },
+          { key: 'acompanamientos', label: 'Acomp.' },
+          { key: 'pan', label: 'Pan' },
+          { key: 'postres', label: 'Postre' }
         ];
-        cats.forEach(cat => {
-          html += `<div style="font-size:0.75em">${cat.l}:</div>`;
-          html += `<select data-date="${dateStr}" data-category="${cat.k}">`;
+
+        categories.forEach(cat => {
+          html += `<div style="font-size:0.75em">${cat.label}:</div>`;
+          html += `<select data-date="${dateStr}" data-category="${cat.key}">`;
           html += '<option value="">—</option>';
-          if (menuData[cat.k]) {
-            menuData[cat.k].forEach(item => {
-              html += `<option value="${item.nombre_plato}">${item.nombre_plato}</option>`;
+          if (menuData[cat.key] && menuData[cat.key].length > 0) {
+            menuData[cat.key].forEach(item => {
+              const name = item.nombre_plato.replace(/"/g, '&quot;');
+              html += `<option value="${name}">${name}</option>`;
             });
           }
           html += '</select><br>';
         });
+
         cell.innerHTML = html;
       }
       row.appendChild(cell);
     });
+
     tbody.appendChild(row);
   });
 
   container.appendChild(table);
 
-  // Event delegation
+  // Añadir listeners a todos los selects
   container.querySelectorAll('select').forEach(sel => {
     sel.addEventListener('change', handleSelection);
   });
@@ -179,6 +194,7 @@ function exportToExcel() {
 
   for (const [date, selections] of Object.entries(currentMenu)) {
     const daily = NUTRIENT_LABELS.reduce((acc, k) => ({ ...acc, [k]: 0 }), {});
+
     for (const [cat, dishName] of Object.entries(selections)) {
       if (!dishName) continue;
       const dish = menuData[cat]?.find(d => d.nombre_plato === dishName);
@@ -189,6 +205,7 @@ function exportToExcel() {
         });
       }
     }
+
     rows.push([date, ...NUTRIENT_LABELS.map(k => daily[k].toFixed(2))]);
   }
 
@@ -203,7 +220,7 @@ function exportToExcel() {
   XLSX.writeFile(wb, `menu_nutricional_${new Date().toISOString().slice(0, 10)}.xlsx`);
 }
 
-// ===== INICIO =====
+// ===== INICIALIZACIÓN =====
 document.getElementById('load-calendar').addEventListener('click', () => {
   const val = document.getElementById('month-year').value;
   if (!val) return alert('Selecciona un mes y año.');
@@ -212,4 +229,5 @@ document.getElementById('load-calendar').addEventListener('click', () => {
 
 document.getElementById('export-excel').addEventListener('click', exportToExcel);
 
+// Cargar datos al iniciar
 loadAllData();
